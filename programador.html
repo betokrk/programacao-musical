@@ -136,6 +136,40 @@ input[type=number]{width:80px;text-align:right}
   .tl-bloco span{font-size:9px}
 }
 
+/* ------------------------------------------------------- faixa de dias */
+.dias{display:flex;gap:6px;align-items:stretch}
+.dias-lista{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;flex:1;min-width:0}
+.dia-cx{display:flex;flex-direction:column;align-items:center;min-width:0;
+        gap:1px;padding:8px 2px;border:1px solid var(--linha);border-radius:9px;
+        background:#fff;cursor:pointer;font:inherit;color:var(--cinza)}
+.dia-cx:hover{border-color:#b9c6d4}
+.dia-cx .dw{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.dia-cx .dn{font-size:15px;font-weight:700;color:var(--tinta);
+            font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.dia-cx .ds{font-size:9.5px;color:#98a5b3;white-space:nowrap;overflow:hidden;
+            text-overflow:ellipsis;max-width:100%;line-height:1.15}
+.dia-cx .ds b{font-weight:700;letter-spacing:-.02em}
+.dia-cx .ds i{font-style:normal}
+.dia-cx.gerado{border-color:#9ecfbd;background:#f4fbf7}
+.dia-cx.gerado .ds{color:#1f8a5b;font-weight:700}
+.dia-cx.hoje .dn{color:var(--azul)}
+.dia-cx.on{background:var(--marinho);border-color:var(--marinho)}
+.dia-cx.on .dw,.dia-cx.on .dn{color:#fff}
+.dia-cx.on .ds{color:#9fc0e0}
+.dia-seta{background:#fff;border:1px solid var(--linha);border-radius:9px;width:30px;
+          cursor:pointer;color:var(--marinho);font-size:17px;font-weight:700;line-height:1}
+.dia-seta:hover{background:#f4f7fa}
+@media(max-width:560px){
+  .dias{gap:4px}
+  .dias-lista{gap:3px}
+  .dia-cx{padding:5px 1px;border-radius:7px}
+  .dia-cx .dw{font-size:9px;letter-spacing:.02em}
+  .dia-cx .dn{font-size:12.5px}
+  .dia-cx .ds{font-size:8px}
+  .dia-cx .ds i{display:none}
+  .dia-seta{width:18px;font-size:14px;padding:0}
+}
+
 </style>
 </head>
 <body>
@@ -846,9 +880,83 @@ window.SEED={"emissores":[{"id":"clube","nome":"Rádio Clube FM","freq":"98,3","
 
   /* ------------------------------------------------------------ tela: grade */
 
+  /* semana da data (segunda a domingo) */
+  function semanaDe(dataStr) {
+    var d = new Date(dataStr + "T12:00:00");
+    var dia = d.getDay();               /* 0 = domingo */
+    var volta = dia === 0 ? 6 : dia - 1; /* quantos dias desde segunda */
+    var seg = new Date(d.getTime() - volta * 86400000);
+    var out = [];
+    for (var i = 0; i < 7; i++) {
+      var x = new Date(seg.getTime() + i * 86400000);
+      out.push(x.getFullYear() + "-" + ("0" + (x.getMonth() + 1)).slice(-2) + "-" +
+               ("0" + x.getDate()).slice(-2));
+    }
+    return out;
+  }
+
+  function isoDe(d) {
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" +
+           ("0" + d.getDate()).slice(-2);
+  }
+
+  /* faixa de dias: mostra o que já está gerado e deixa trocar com um toque */
+  function barraDias() {
+    var semana = semanaDe(DATA_SEL);
+    var hojeIso = hoje();
+    var h = '<div class="dias">';
+
+    h += '<button class="dia-seta" data-acao="semana-antes" title="semana anterior">‹</button>';
+    h += '<div class="dias-lista">';
+
+    semana.forEach(function (iso) {
+      var gerado = !!slotsDoDia(iso);
+      var cls = "dia-cx";
+      if (iso === DATA_SEL) cls += " on";
+      if (gerado) cls += " gerado";
+      if (iso === hojeIso) cls += " hoje";
+      var n = gerado ? slotsDoDia(iso).filter(function (x) {
+        return x.tipo === "musica";
+      }).length : 0;
+      h += '<button class="' + cls + '" data-acao="ir-dia" data-iso="' + iso + '">' +
+        '<span class="dw">' + DIAS[M.diaSemana(iso)] + "</span>" +
+        '<span class="dn">' + iso.slice(8, 10) + "/" + iso.slice(5, 7) + "</span>" +
+        '<span class="ds">' + (gerado
+          ? '<b>♪ ' + n + "</b>"
+          : "—") + "</span>" +
+        "</button>";
+    });
+
+    h += "</div>";
+    h += '<button class="dia-seta" data-acao="semana-depois" title="próxima semana">›</button>';
+    h += "</div>";
+
+    var gerados = semana.filter(function (i) { return !!slotsDoDia(i); }).length;
+    h += '<div class="legenda" style="margin-top:7px">Semana de ' +
+      dataBR(semana[0]) + " a " + dataBR(semana[6]) + " · <b>" + gerados +
+      " de 7 dias</b> programados" + (gerados === 7
+        ? ' <span style="color:#1f8a5b;font-weight:700">· semana completa</span>'
+        : "") + "</div>";
+    return h;
+  }
+
+  /* quantos dias da semana na tela ja estao gerados */
+  function diasGeradosNaSemana() {
+    var semana = semanaDe(DATA_SEL);
+    var q = 0;
+    semana.forEach(function (i) { if (slotsDoDia(i)) q++; });
+    return q;
+  }
+
+  function rotuloSemana() {
+    var q = diasGeradosNaSemana();
+    if (q === 0) return "Gerar os 7 dias da semana";
+    if (q < 7) return "Completar a semana (" + q + "/7)";
+    return "Refazer a semana";
+  }
+
   function telaGrade() {
     var h = "";
-    if (AVISO) h += '<div class="aviso">' + esc(AVISO) + "</div>";
 
     h += '<h2>Programação do dia <small>o motor escolhe as músicas seguindo o clock e as regras</small></h2>';
     h += '<p class="sub">Escolha o dia, gere, e depois ajuste à mão o que quiser — a conferência abaixo mostra na hora se algo quebrou regra.</p>';
@@ -860,11 +968,19 @@ window.SEED={"emissores":[{"id":"clube","nome":"Rádio Clube FM","freq":"98,3","
       '<div class="chips" style="margin-bottom:10px">' +
       '<input type="date" id="dt-dia" value="' + esc(DATA_SEL) + '" style="max-width:180px">' +
       '<button class="btn ouro" data-acao="gerar">Gerar programação</button>' +
-      '<button class="btn vazio" data-acao="gerar-semana">Gerar 7 dias</button>' +
+      '<button class="btn vazio" data-acao="gerar-semana">' + rotuloSemana() + "</button>" +
       '<button class="btn vazio" data-acao="limpar-dia">Limpar este dia</button>' +
       '</div>';
-    h += '<div class="legenda">Dia selecionado: <b>' + esc(dataBR(DATA_SEL)) + " — " +
-      DIAS[M.diaSemana(DATA_SEL)] + "</b></div></div>";
+    h += "</div>";
+
+    h += '<div class="cartao">' + barraDias() + "</div>";
+
+    h += '<div class="cartao" style="padding:10px 14px">' +
+      '<div class="legenda" style="margin:0">Dia selecionado: <b>' + esc(dataBR(DATA_SEL)) +
+      " — " + DIAS[M.diaSemana(DATA_SEL)] + "</b>" +
+      (slotsDoDia(DATA_SEL) ? "" :
+        ' · <span style="color:#b07800;font-weight:700">ainda não gerado</span>') +
+      "</div></div>";
 
     if (!PROG) {
       h += '<div class="cartao"><div class="vazio-txt">Nenhuma programação para este dia.<br>' +
@@ -1395,24 +1511,69 @@ window.SEED={"emissores":[{"id":"clube","nome":"Rádio Clube FM","freq":"98,3","
   }
 
   function acao(nome, el) {
+    if (nome === "ir-dia") {
+      DATA_SEL = el.getAttribute("data-iso");
+      var sl = slotsDoDia(DATA_SEL);
+      PROG = sl ? {
+        data: DATA_SEL, slots: sl, avisos: [],
+        totalMusicas: sl.filter(function (x) { return x.tipo === "musica"; }).length,
+        musicasDistintas: distintas(sl)
+      } : null;
+      desenhar();
+      return;
+    }
+    if (nome === "semana-antes" || nome === "semana-depois") {
+      var passo = nome === "semana-antes" ? -7 : 7;
+      var d = new Date(DATA_SEL + "T12:00:00");
+      DATA_SEL = isoDe(new Date(d.getTime() + passo * 86400000));
+      var sl2 = slotsDoDia(DATA_SEL);
+      PROG = sl2 ? {
+        data: DATA_SEL, slots: sl2, avisos: [],
+        totalMusicas: sl2.filter(function (x) { return x.tipo === "musica"; }).length,
+        musicasDistintas: distintas(sl2)
+      } : null;
+      desenhar();
+      return;
+    }
     if (nome === "gerar") {
       var d = document.getElementById("dt-dia").value || DATA_SEL;
-      DATA_SEL = d;
-      gerar(d);
+      DATA_SEL = d || DATA_SEL;
+      gerar(DATA_SEL);
       salvar();
       desenhar();
       return;
     }
     if (nome === "gerar-semana") {
-      var base = document.getElementById("dt-dia").value || DATA_SEL;
-      var d0 = new Date(base + "T12:00:00");
-      for (var k = 0; k < 7; k++) {
-        var dt = new Date(d0.getTime() + k * 86400000);
-        var iso = dt.getFullYear() + "-" + ("0" + (dt.getMonth() + 1)).slice(-2) + "-" +
-          ("0" + dt.getDate()).slice(-2);
-        gerar(iso);
+      var semana = semanaDe(DATA_SEL);   /* segunda a domingo da semana na tela */
+      var vazios = semana.filter(function (i) { return !slotsDoDia(i); });
+      var cheios = semana.filter(function (i) { return !!slotsDoDia(i); });
+
+      var alvos = vazios;
+      if (!vazios.length) {
+        if (!wheelOk("Os 7 dias desta semana já têm programação.\n\n" +
+                     "Refazer vai substituir o que existe, inclusive ajustes " +
+                     "feitos à mão. Continuar?")) return;
+        alvos = semana;
+      } else if (cheios.length) {
+        AVISO = "Mantive os " + cheios.length + " dias que já existiam e gerei os " +
+          vazios.length + " que faltavam.";
+      }
+
+      var feitos = 0;
+      for (var k = 0; k < alvos.length; k++) {
+        gerar(alvos[k]);
+        feitos++;
       }
       salvar();
+      var sl0 = slotsDoDia(DATA_SEL);
+      PROG = sl0 ? {
+        data: DATA_SEL, slots: sl0, avisos: [],
+        totalMusicas: sl0.filter(function (x) { return x.tipo === "musica"; }).length,
+        musicasDistintas: distintas(sl0)
+      } : null;
+      AVISO = (vazios.length ? "Semana completa: " : "Semana refeita: ") + feitos +
+        (feitos === 1 ? " dia gerado" : " dias gerados") + ", de " + dataBR(semana[0]) +
+        " a " + dataBR(semana[6]) + ". Toque num dia na faixa para ver ou ajustar.";
       desenhar();
       return;
     }
@@ -2115,7 +2276,7 @@ window.SEED={"emissores":[{"id":"clube","nome":"Rádio Clube FM","freq":"98,3","
     document.addEventListener("change", function (ev) {
       var alvo = ev.target;
       if (alvo.id === "dt-dia") {
-        DATA_SEL = alvo.value;
+        if (alvo.value) DATA_SEL = alvo.value;
         var slots = slotsDoDia(DATA_SEL);
         PROG = slots ? {
           data: DATA_SEL, slots: slots, avisos: [],
