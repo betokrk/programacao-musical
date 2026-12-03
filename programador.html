@@ -99,6 +99,20 @@ input[type=number]{width:80px;text-align:right}
 .aviso.ok{border-color:var(--verde);background:#eef8f2}
 .aviso.ruim{border-color:var(--vermelho);background:#fdeeed}
 .tab-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* linha que abre a edicao ao toque */
+tr.linha-musica{cursor:pointer}
+tr.linha-musica td:last-child{position:relative;padding-right:20px}
+tr.linha-musica td:last-child::after{content:"›";position:absolute;right:6px;top:50%;
+  transform:translateY(-50%);color:#b9c6d4;font-weight:700;font-size:15px}
+tr.linha-musica:hover td:last-child::after{color:var(--marinho)}
+tr.linha-musica:hover td{background:#f2f7fc}
+tr.linha-musica:active td{background:#e8f0fa}
+.legenda.em-linha{font-size:11px;margin-top:1px;line-height:1.25;color:#8c99a8}
+@media(max-width:560px){
+  th,td{padding:7px 6px}
+  th{font-size:10px;letter-spacing:.05em}
+  td .selo{font-size:10px;padding:2px 5px}
+}
 .barra{height:7px;background:#e9eef4;border-radius:4px;overflow:hidden;min-width:60px}
 .barra i{display:block;height:100%;background:var(--marinho);border-radius:4px}
 .barra i.baixo{background:var(--vermelho)} .barra i.medio{background:var(--ambar)}
@@ -959,7 +973,7 @@ window.SEED={"emissores":[{"id":"clube","nome":"Rádio Clube FM","freq":"98,3","
     var h = "";
 
     h += '<h2>Programação do dia <small>o motor escolhe as músicas seguindo o clock e as regras</small></h2>';
-    h += '<p class="sub">Escolha o dia, gere, e depois ajuste à mão o que quiser — a conferência abaixo mostra na hora se algo quebrou regra.</p>';
+    h += '<p class="sub">Escolha o dia, gere, e depois ajuste à mão o que quiser — a conferência abaixo mostra na hora se algo quebrou regra. <b>Toque numa linha de música para trocá-la.</b></p>';
 
     h += '<div class="cartao">' +
       '<div class="legenda" style="margin-bottom:8px">Emissora: <b>' + esc(eAtiva().nome) +
@@ -1016,15 +1030,15 @@ window.SEED={"emissores":[{"id":"clube","nome":"Rádio Clube FM","freq":"98,3","
 
     /* a grade */
     h += '<div class="cartao p0"><div class="tab-scroll"><table>' +
-      "<thead><tr><th>Hora</th><th>Tipo</th><th>Música</th><th>Artista</th>" +
-      "<th>Categ.</th><th>Dur.</th><th>BPM</th><th>En.</th><th>Programa</th><th></th></tr></thead><tbody>";
+      "<thead><tr><th>Hora</th><th>Música</th><th>Dur.</th><th>BPM</th>" +
+      "</tr></thead><tbody>";
 
     var horaAnterior = -1;
     PROG.slots.forEach(function (s, i) {
       var hr = Math.floor(s.minuto / 60);
       if (hr !== horaAnterior && s.tipo !== "hora") {
         horaAnterior = hr;
-        h += '<tr class="dia-sep"><td colspan="10">' +
+        h += '<tr class="dia-sep"><td colspan="4">' +
           "das " + ("0" + hr).slice(-2) + "h às " + ("0" + ((hr + 1) % 24)).slice(-2) + "h" +
           "  ·  " + DIAS[M.diaSemana(DATA_SEL)] + "</td></tr>";
       }
@@ -1033,23 +1047,25 @@ window.SEED={"emissores":[{"id":"clube","nome":"Rádio Clube FM","freq":"98,3","
         marca = ' <span title="' + esc(s.relaxou.join(", ")) +
           '" style="color:#b07800;font-weight:700">!</span>';
       }
-      h += "<tr>" +
-        '<td class="num"><b>' + esc(s.hora) + "</b>" + marca + "</td>" +
-        "<td>" + selo(s.categoria, s.tipo) + "</td>" +
-        "<td>" + (s.tipo === "musica" ? esc(s.titulo) : "<i>" + esc(s.nome) + "</i>") + "</td>" +
-        "<td>" + esc(s.artista || "") + "</td>" +
-        "<td>" + (s.tipo === "musica" ?
-          '<span title="' + esc((s.categorias || []).join(" / ")) + '">' +
-          esc(s.categoria) + "</span>" : "") + "</td>" +
+      var clicavel = s.tipo === "musica";
+      h += '<tr' + (clicavel
+          ? ' class="linha-musica" data-acao="trocar" data-i="' + i + '"' +
+            ' title="Toque para trocar esta música"'
+          : "") + ">" +
+        '<td class="num" style="white-space:nowrap"><b>' + esc(s.hora) + "</b>" + marca +
+        "</td>" +
+        "<td>" + (s.tipo === "musica"
+          ? "<b>" + esc(s.titulo) + "</b>"
+          : "<i>" + esc(s.nome) + "</i>") +
+          '<div class="legenda em-linha">' + selo(s.categoria, s.tipo) + " " +
+          (s.tipo === "musica"
+            ? esc(s.artista) + " · " + esc(s.programa || s.clock || "")
+            : "") + "</div></td>" +
         '<td class="num">' + esc(M.durTexto(s.dur)) + "</td>" +
         '<td class="num">' + (s.bpm || "") + "</td>" +
-        '<td class="num">' + (s.energia || "") + "</td>" +
-        '<td style="font-size:11.5px;color:#7b8898">' + esc(s.programa || s.clock || "") + "</td>" +
-        "<td>" + (s.tipo === "musica"
-          ? '<button class="btn vazio mini" data-acao="trocar" data-i="' + i + '">Trocar</button>'
-          : "") + "</td>" +
         "</tr>";
     });
+
     h += "</tbody></table></div></div>";
 
     return h;
@@ -1150,7 +1166,8 @@ window.SEED={"emissores":[{"id":"clube","nome":"Rádio Clube FM","freq":"98,3","
     });
 
     var h = '<h2>Biblioteca <small>' + S.musicas.length + ' músicas</small></h2>';
-    h += '<p class="sub">Base de demonstração com artistas fictícios. A biblioteca real entra pelo coletor.</p>';
+    h += '<p class="sub">Base de demonstração com artistas fictícios. A biblioteca real entra pelo coletor. ' +
+      "<b>Toque numa música para escolher as categorias dela.</b></p>";
 
     h += '<div class="cartao"><div class="chips" style="margin-bottom:10px">' +
       '<button class="chip ' + (cat ? "" : "on") + '" data-acao="fcat" data-cat="">Todas (' +
@@ -1165,22 +1182,22 @@ window.SEED={"emissores":[{"id":"clube","nome":"Rádio Clube FM","freq":"98,3","
     h += '<div class="legenda" style="margin-top:8px">' + lista.length + " música(s) nesta lista</div></div>";
 
     h += '<div class="cartao p0"><div class="tab-scroll"><table>' +
-      "<thead><tr><th>Título</th><th>Artista</th><th>Categorias</th><th>Ano</th>" +
-      "<th>Dur.</th><th>BPM</th><th>En.</th><th>Última vez</th><th></th></tr></thead><tbody>";
+      "<thead><tr><th>Música</th><th>Dur.</th><th>BPM</th><th>Última</th>" +
+      "</tr></thead><tbody>";
     lista.slice(0, 300).forEach(function (m) {
       var ult = (S.historico || {})[m.id];
-      h += "<tr><td>" + esc(m.titulo) + "</td><td>" + esc(m.artista) + "</td>" +
-        "<td style=\"white-space:nowrap\">" + M.catsDe(m).map(function (c) {
+      h += '<tr class="linha-musica" data-acao="cats-musica" data-id="' + esc(m.id) +
+        '" title="Toque para escolher as categorias desta música">' +
+        "<td><b>" + esc(m.titulo) + "</b>" +
+        '<div class="legenda em-linha">' + esc(m.artista) +
+        (m.ano ? " · " + esc(m.ano) : "") + "</div>" +
+        '<div style="margin-top:3px">' + M.catsDe(m).map(function (c) {
           return selo(c);
-        }).join(" ") + "</td>" +
-        '<td class="num">' + esc(m.ano || "") + "</td>" +
-        '<td class="num">' + esc(M.durTexto(m.dur)) + "</td>" +
+        }).join(" ") + "</div></td>" +
+        '<td class="num" style="white-space:nowrap">' + esc(M.durTexto(m.dur)) + "</td>" +
         '<td class="num">' + esc(m.bpm || "") + "</td>" +
-        '<td class="num">' + esc(m.energia || "") + "</td>" +
-        '<td class="num" style="font-size:12px;color:#7b8898">' +
-        (ult ? esc(dataBR(ult)) : "—") + "</td>" +
-        '<td><button class="btn vazio mini" data-acao="cats-musica" data-id="' +
-        esc(m.id) + '">Categorias</button></td></tr>';
+        '<td class="num" style="font-size:11px;color:#7b8898">' +
+        (ult ? esc(dataBR(ult).slice(0, 5)) : "—") + "</td></tr>";
     });
     h += "</tbody></table></div>";
     if (lista.length > 300) {
@@ -1292,7 +1309,8 @@ window.SEED={"emissores":[{"id":"clube","nome":"Rádio Clube FM","freq":"98,3","
     var h = '<h2>Programas <small>' + esc(eAtiva().nome) + " · " + lista.length +
       " programa(s)</small></h2>";
     h += '<p class="sub">Cada programa diz o horário, os dias da semana e qual clock ele usa. ' +
-      "É a grade da emissora: o motor gera a música dentro de cada programa.</p>";
+      "É a grade da emissora: o motor gera a música dentro de cada programa. " +
+      "<b>Toque numa linha para editar.</b></p>";
     h += '<div class="cartao"><button class="btn ouro" data-acao="novo-programa">Novo programa</button></div>';
 
     if (!lista.length) {
@@ -1301,23 +1319,21 @@ window.SEED={"emissores":[{"id":"clube","nome":"Rádio Clube FM","freq":"98,3","
     }
 
     h += '<div class="cartao p0"><div class="tab-scroll"><table><thead><tr>' +
-      "<th>Início</th><th>Fim</th><th>Programa</th><th>Dias</th><th>Clock</th>" +
-      "<th>Locutor</th><th></th></tr></thead><tbody>";
+      "<th>Horário</th><th>Programa</th><th>Clock</th></tr></thead><tbody>";
     lista.forEach(function (p) {
       var clk = null;
       (S.clocks || []).forEach(function (c) { if (c.id === p.clockId) clk = c; });
       var dias = (p.dias && p.dias.length === 7) ? "todos os dias" :
         (p.dias || []).map(function (d) { return DIAS[d]; }).join(", ");
-      h += "<tr>" +
-        '<td class="num"><b>' + esc(p.inicio) + "</b></td>" +
-        '<td class="num">' + esc(p.fim) + "</td>" +
-        "<td>" + esc(p.nome) + "</td>" +
-        '<td style="font-size:12px;color:#5d6b7c">' + esc(dias) + "</td>" +
+      h += '<tr class="linha-musica" data-acao="editar-programa" data-id="' + esc(p.id) +
+        '" title="Toque para editar">' +
+        '<td class="num" style="white-space:nowrap"><b>' + esc(p.inicio) + "</b><br>" +
+        '<span class="legenda em-linha">até ' + esc(p.fim) + "</span></td>" +
+        "<td><b>" + esc(p.nome) + '</b><div class="legenda em-linha">' + esc(dias) +
+        (p.locutor ? " · " + esc(p.locutor) : "") + "</div></td>" +
         "<td>" + (clk ? esc(clk.nome) :
-          '<span class="selo" style="background:#fdeeed;color:#b3261e">sem clock</span>') + "</td>" +
-        '<td style="font-size:12.5px;color:#5d6b7c">' + esc(p.locutor || "") + "</td>" +
-        "<td>" + '<button class="btn vazio mini" data-acao="editar-programa" data-id="' +
-        esc(p.id) + '">Editar</button>' + "</td></tr>";
+          '<span class="selo" style="background:#fdeeed;color:#b3261e">sem clock</span>') +
+        "</td></tr>";
     });
     h += "</tbody></table></div></div>";
     return h;
@@ -1332,22 +1348,23 @@ window.SEED={"emissores":[{"id":"clube","nome":"Rádio Clube FM","freq":"98,3","
     });
     var h = '<h2>Categorias <small>as faixas que o clock distribui</small></h2>';
     h += '<p class="sub">Força é o peso da categoria na escolha; máximo por hora e seguidas limitam ' +
-      "a repetição dentro da categoria.</p>";
+      "a repetição dentro da categoria. <b>Toque numa linha para editar.</b></p>";
     h += '<div class="cartao"><button class="btn ouro" data-acao="nova-categoria">Nova categoria</button></div>';
 
     h += '<div class="cartao p0"><div class="tab-scroll"><table><thead><tr>' +
       "<th>Categoria</th><th>Músicas</th><th>Força</th><th>Máx./hora</th>" +
-      "<th>Máx. seguidas</th><th></th></tr></thead><tbody>";
+      "<th>Seguidas</th></tr></thead><tbody>";
     (S.categorias || []).forEach(function (c) {
       var q = usadas[c.id] || 0;
-      h += "<tr><td>" + selo(c.id) + "</td>" +
+      h += '<tr class="linha-musica" data-acao="editar-categoria" data-id="' + esc(c.id) +
+        '" title="Toque para editar">' +
+        "<td>" + selo(c.id) + "</td>" +
         '<td class="num">' + q + (q === 0
-          ? ' <span class="selo" style="background:#fdeeed;color:#b3261e">vazia</span>' : "") + "</td>" +
+          ? ' <span class="selo" style="background:#fdeeed;color:#b3261e">vazia</span>'
+          : "") + "</td>" +
         '<td class="num">' + (c.forca || 0) + "</td>" +
         '<td class="num">' + (c.maxHora || 0) + "</td>" +
-        '<td class="num">' + (c.maxSeguidas || 0) + "</td>" +
-        '<td><button class="btn vazio mini" data-acao="editar-categoria" data-id="' +
-        esc(c.id) + '">Editar</button></td></tr>';
+        '<td class="num">' + (c.maxSeguidas || 0) + "</td></tr>";
     });
     h += "</tbody></table></div></div>";
     return h;
@@ -1859,6 +1876,19 @@ window.SEED={"emissores":[{"id":"clube","nome":"Rádio Clube FM","freq":"98,3","
     return h;
   }
 
+  /* seleciona um bloco sem recriar o editor inteiro
+     (recriar matava os cliques seguintes: os nos velhos saiam da arvore) */
+  function selecionarBloco(i) {
+    SEL = i;
+    var blocos = document.querySelectorAll("#ck-timeline [data-ck='sel']");
+    for (var k = 0; k < blocos.length; k++) {
+      var alvo = k === i;
+      if (alvo && blocos[k].className.indexOf(" sel") < 0) blocos[k].className += " sel";
+      if (!alvo) blocos[k].className = blocos[k].className.replace(/ sel/g, "");
+    }
+    painelBloco();
+  }
+
   function painelBloco() {
     var el = document.getElementById("ck-painel");
     if (!el) return;
@@ -1994,8 +2024,7 @@ window.SEED={"emissores":[{"id":"clube","nome":"Rádio Clube FM","freq":"98,3","
       var acao = b.getAttribute("data-ck");
       var i = Number(b.getAttribute("data-i"));
       if (acao === "sel") {
-        SEL = i;
-        pintarEditorClock();
+        selecionarBloco(i);
         return;
       }
       if (acao === "sobe2" && SEL > 0) {
@@ -2264,6 +2293,8 @@ window.SEED={"emissores":[{"id":"clube","nome":"Rádio Clube FM","freq":"98,3","
 
   function ligar() {
     document.addEventListener("click", function (ev) {
+      /* dentro do editor de clock quem manda e o listener do editor */
+      if (ev.target.closest && ev.target.closest("#veu-clock")) return;
       var b = ev.target.closest("[data-acao]");
       if (b) {
         avisoGuardado(acao(b.getAttribute("data-acao"), b));
