@@ -203,7 +203,7 @@ tr.linha-musica:active td{background:#e8f0fa}
   </nav>
 </header>
 <main id="conteudo"></main>
-<div class="rodape">Base de demonstração · <b>artistas e músicas fictícios</b> · os dados ficam apenas neste aparelho</div>
+<div class="rodape">Grade real da <b>Rádio Clube de Lages</b> · 14 a 20/12/2026 · os dados ficam apenas neste aparelho</div>
 <script>
 /* GRADE REAL da Radio Clube de Lages (14 a 20/12/2026),
    lida dos PDFs do Sysrad por ler_grade.py + gerar_seed_real.py. */
@@ -1406,18 +1406,47 @@ window.SEED={"versao":"clube-real-2026-12-b","fonte":"Grade real da Rádio Clube
 
     /* resumo */
     /* a conferencia leva a data: a regra da banda vale so de segunda a sexta */
+
+    /* FILTRO POR PROGRAMA (antes dos KPIs, para os numeros acompanharem) */
+    var todosBlocos = agruparEmBlocos(PROG.slots);
+    var programasDodia = [];
+    todosBlocos.forEach(function (b) {
+      var nome = b.programa || "(sem programa)";
+      if (programasDodia.indexOf(nome) < 0) programasDodia.push(nome);
+    });
+    var filtroAtual = S.filtroPrograma || "";
+    if (filtroAtual && programasDodia.indexOf(filtroAtual) < 0) filtroAtual = "";
+    var resumoProg = {};
+    todosBlocos.forEach(function (b) {
+      var nome = b.programa || "(sem programa)";
+      var r = resumoProg[nome] || (resumoProg[nome] = { blocos: 0, musicas: 0,
+                                                        inicio: b.rotulo, fim: b.rotulo });
+      r.blocos++;
+      r.musicas += b.musicas.length;
+      r.fim = b.rotulo;
+    });
+    var blocos = filtroAtual
+      ? todosBlocos.filter(function (b) { return (b.programa || "(sem programa)") === filtroAtual; })
+      : todosBlocos;
+    /* slot a slot do que esta na tela (para KPIs e conferencia do recorte) */
+    var slotsNaTela = [];
+    blocos.forEach(function (b) { b.slots.forEach(function (s) { slotsNaTela.push(s); }); });
+    var musicasNaTela = slotsNaTela.filter(function (s) { return s.tipo === "musica"; });
+
     var doPdf = (S.origemGrade || {})[chaveProg(PROG.data || DATA_SEL)] === "pdf";
-    var q = doPdf ? [] : M.verificarGrade(PROG.slots, {
+    var q = doPdf ? [] : M.verificarGrade(slotsNaTela, {
       regras: S.regras, musicas: S.musicas, data: PROG.data || DATA_SEL
     });
-    var horas = M.resumoHoras(PROG.slots);
+    var horas = M.resumoHoras(slotsNaTela);
     var totalMin = horas.reduce(function (a, b) { return a + b.total; }, 0) / 60;
     var comercialMin = horas.reduce(function (a, b) { return a + b.comercial; }, 0) / 60;
-    var relax = PROG.slots.filter(function (s) { return s.relaxou && s.relaxou.length; }).length;
+    var relax = slotsNaTela.filter(function (s) { return s.relaxou && s.relaxou.length; }).length;
 
     h += '<div class="kpis">' +
-      '<div class="kpi"><div class="r">Músicas</div><div class="v num">' + PROG.totalMusicas +
-        '</div><div class="d">' + PROG.musicasDistintas + ' diferentes</div></div>' +
+      '<div class="kpi"><div class="r">Músicas' + (filtroAtual ? " no programa" : "") +
+        '</div><div class="v num">' + musicasNaTela.length +
+        '</div><div class="d">' + (filtroAtual ? "de " + PROG.totalMusicas + " do dia" :
+         PROG.musicasDistintas + " diferentes") + '</div></div>' +
       '<div class="kpi ' + (doPdf ? "" : (q.length ? "alerta" : "ok")) +
         '"><div class="r">Quebras de regra</div><div class="v num">' +
         (doPdf ? "—" : q.length) + '</div><div class="d">' +
@@ -1444,24 +1473,45 @@ window.SEED={"versao":"clube-real-2026-12-b","fonte":"Grade real da Rádio Clube
         }).join("<br>") + (q.length > 8 ? "<br>..." : "") + "</div></div>";
     }
 
+    h += '<div class="cartao">' +
+      '<div class="legenda" style="margin-bottom:8px"><b>Filtrar por programa</b>' +
+      (filtroAtual ? " · mostrando <b>" + esc(filtroAtual) + "</b>" : "") + "</div>" +
+      '<div class="chips">' +
+      '<button class="chip ' + (filtroAtual ? "" : "on") + '" data-acao="filtrar-programa" ' +
+      'data-nome="">Dia inteiro (' + PROG.totalMusicas + ")</button>";
+    programasDodia.forEach(function (nome) {
+      var r = resumoProg[nome];
+      h += '<button class="chip ' + (filtroAtual === nome ? "on" : "") +
+        '" data-acao="filtrar-programa" data-nome="' + esc(nome) + '">' +
+        esc(nome) + ' <span class="legenda">' + r.inicio + "–" + r.fim +
+        " · " + r.musicas + " mús.</span></button>";
+    });
+    h += "</div></div>";
+
     /* a grade — DIVIDIDA POR BLOCO DE CLOCK (15 min), nao por hora:
        e dentro do bloco que o comercial se encaixa */
     h += '<div class="legenda" style="margin:2px 0 8px">A grade abaixo vai ' +
       "<b>bloco a bloco</b> (cada bloco é um clock), que é onde o comercial entra. " +
-      "O tempo que sobra no bloco é o espaço do intervalo.</div>";
-
-    var blocos = agruparEmBlocos(PROG.slots);
+      "O tempo que sobra no bloco é o espaço do intervalo." +
+      (filtroAtual ? ' <b>' + blocos.length + " bloco(s) de " + esc(filtroAtual) + ".</b>" : "") +
+      "</div>";
     h += '<div class="cartao p0"><div class="tab-scroll"><table>' +
       "<thead><tr><th>Hora</th><th>Música</th><th>Dur.</th><th>BPM</th>" +
       "</tr></thead><tbody>";
 
     blocos.forEach(function (b) {
       var sobra = Math.max(0, b.minutos - b.uso);
+      /* o clock so aparece quando tem nome proprio diferente do programa
+         (o clock de bloco chama-se "<programa> · bloco N") */
+      var nomeClock = b.clock || "";
+      var nBloco = (nomeClock.match(/·\s*bloco\s*(\d+)/i) || [])[1];
+      var soClock = nomeClock && nomeClock !== b.programa
+        ? (nBloco ? "bloco " + nBloco : nomeClock) : "";
       h += '<tr class="bloco-sep"><td colspan="4">' +
         '<b>' + esc(b.rotulo) + "</b>  ·  " + esc(b.programa) +
         '  <span class="selo" style="margin-left:6px">' + b.musicas.length +
         " mús.</span>" +
-        (b.clock ? '<span class="legenda" style="margin-left:6px">' + esc(b.clock) + "</span>" : "") +
+        (soClock ? '<span class="legenda" style="margin-left:6px">' + esc(soClock) + "</span>" : "") +
         '<span style="float:right;font-weight:600' + (sobra > 1 ? ";color:#1c4f92" : "") + '">' +
         Math.round(b.uso) + " de " + b.minutos + " min" +
         (sobra > 1 ? " · " + Math.round(sobra) + " min de intervalo" : "") +
@@ -1634,7 +1684,8 @@ window.SEED={"versao":"clube-real-2026-12-b","fonte":"Grade real da Rádio Clube
     });
 
     var h = '<h2>Biblioteca <small>' + S.musicas.length + ' músicas</small></h2>';
-    h += '<p class="sub">Base de demonstração com artistas fictícios. A biblioteca real entra pelo coletor. ' +
+    h += '<p class="sub">' + S.musicas.length + " músicas da grade real da Clube, " +
+      "lidas dos PDFs do Sysrad (14 a 20/12/2026). " +
       "<b>Toque numa música para escolher as categorias dela.</b></p>";
 
     h += '<div class="cartao"><div class="chips" style="margin-bottom:10px">' +
@@ -2150,6 +2201,15 @@ window.SEED={"versao":"clube-real-2026-12-b","fonte":"Grade real da Rádio Clube
         (feitos === 1 ? " dia gerado" : " dias gerados") + ", de " + dataBR(semana[0]) +
         " a " + dataBR(semana[6]) + ". Toque num dia na faixa para ver ou ajustar.";
       desenhar();
+      return;
+    }
+    if (nome === "filtrar-programa") {
+      S.filtroPrograma = el.getAttribute("data-nome") || "";
+      desenhar();
+      var cartao = document.querySelector("[data-acao='filtrar-programa'].on");
+      if (cartao && cartao.scrollIntoView) {
+        cartao.scrollIntoView({ block: "center" });
+      }
       return;
     }
     if (nome === "limpar-dia") {
